@@ -30,9 +30,9 @@ function makeErrorResult(items: TodoItem[], msg: string): ToolResult {
  * microtask window as the TUI's flushCompactionQueue (compaction_end → sends a user steer typed
  * DURING compaction as a prompt). Injecting synchronously there races the steer prompt and hangs
  * it (the follow-up wins the turn). Deferring by this delay lets the steer's turn reach
- * isStreaming=true first, so sendUserMessage enqueues as a followUp (drained after the steer)
+ * isStreaming=true first, so the message enqueues as a followUp (drained after the steer)
  * instead of starting a competing turn. In the no-steer case the agent is idle at fire time, so
- * sendUserMessage sends it as a prompt and starts the follow-up turn itself — it self-adapts, no
+ * the message starts the follow-up turn itself — it self-adapts, no
  * steer/no-steer detection needed. Must exceed the steer prompt's prep window (sub-ms for sync
  * handlers), so 500ms is ample margin. Exported so tests advance fake timers by the real value.
  */
@@ -53,7 +53,24 @@ interface CompleteDeps {
   /** Id of the item just completed — stashed here (hosted mode) so the host's session_compact
    *  handler can read it via getCompletedItemId() and include a `✅` line. Consume-on-read. */
   lastCompletedId: { value: string | null };
-  pi: Pick<ExtensionAPI, "sendUserMessage">;
+  pi: Pick<ExtensionAPI, "sendMessage">;
+}
+
+/** The custom type of the messages the extension sends on its own account. */
+export const OWN_MESSAGE_TYPE = "todo";
+const SHOWN = true;
+const STARTS_A_TURN = true;
+
+/**
+ * Send `text` to the agent as the extension's own message, not as something the person typed:
+ * the session shows and stores it under the extension's name. The model reads it the way it
+ * reads a user message. It starts a turn when none runs, and follows the running one otherwise.
+ */
+function sendOwnMessage(pi: Pick<ExtensionAPI, "sendMessage">, text: string): void {
+  pi.sendMessage(
+    { customType: OWN_MESSAGE_TYPE, content: text, display: SHOWN },
+    { deliverAs: "followUp", triggerTurn: STARTS_A_TURN },
+  );
 }
 
 import { textContent } from "./types.js";
@@ -211,10 +228,7 @@ export async function maybeCompactAfterComplete(
   // only on success) nor a manual /compact path. Deferred so a user steer typed during
   // compaction is delivered first (mirrors onComplete's deferred inject).
   const resumeAfterFailedCompact = () => {
-    setTimeout(
-      () => pi.sendUserMessage("Continue from where you left off.", { deliverAs: "followUp" }),
-      DEFERRED_COMPACT_FOLLOWUP_MS,
-    );
+    setTimeout(() => sendOwnMessage(pi, "Continue from where you left off."), DEFERRED_COMPACT_FOLLOWUP_MS);
   };
 
   try {
@@ -253,7 +267,7 @@ export async function maybeCompactAfterComplete(
           // Defer the inject so a user steer typed during compaction is delivered first (see
           // DEFERRED_COMPACT_FOLLOWUP_MS). onComplete fires right after compaction_end, racing
           // flushCompactionQueue's steer prompt; the delay lets the steer's turn start first.
-          setTimeout(() => pi.sendUserMessage(msg, { deliverAs: "followUp" }), DEFERRED_COMPACT_FOLLOWUP_MS);
+          setTimeout(() => sendOwnMessage(pi, msg), DEFERRED_COMPACT_FOLLOWUP_MS);
         },
         onError: (_err: Error) => {
           pendingCompact.value = false;

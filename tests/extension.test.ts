@@ -48,7 +48,7 @@ function createMockPi() {
     registerTool: vi.fn(),
     registerCommand: vi.fn(),
     appendEntry: vi.fn(),
-    sendUserMessage: vi.fn(),
+    sendMessage: vi.fn(),
     emitted,
     handlers,
     onHandlers,

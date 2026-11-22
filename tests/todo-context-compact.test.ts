@@ -54,7 +54,7 @@ describe("todo tool — context compact on complete", () => {
   // --- compact: always compact ---
 
   test("setting=compact: triggers ctx.compact with onComplete sending next item as followUp", async () => {
-    const { tools, ctx, compactMock, sendUserMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
+    const { tools, ctx, compactMock, sendMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
     setTodoSetting("todoItemCompleteContextCompact", "compact");
 
     await tools.init.execute(
@@ -85,20 +85,22 @@ describe("todo tool — context compact on complete", () => {
     vi.useRealTimers();
 
     // followUp sent with next item
-    expect(sendUserMessageMock).toHaveBeenCalledOnce();
-    const call = sendUserMessageMock.mock.calls[0];
-    expect(call[0]).toContain("Context was compacted. Continue from where you left off.");
-    expect(call[0]).toContain("✅ 1");
-    expect(call[0]).toContain("In progress: ▶ 2: B");
-    expect(call[0]).toContain("b");
-    expect(call[1]).toEqual({ deliverAs: "followUp" });
+    expect(sendMessageMock).toHaveBeenCalledOnce();
+    const call = sendMessageMock.mock.calls[0];
+    // The extension's own message: shown and stored under its name, not as something the person typed.
+    expect(call[0]).toMatchObject({ customType: "todo", display: true });
+    expect(call[0].content).toContain("Context was compacted. Continue from where you left off.");
+    expect(call[0].content).toContain("✅ 1");
+    expect(call[0].content).toContain("In progress: ▶ 2: B");
+    expect(call[0].content).toContain("b");
+    expect(call[1]).toEqual({ deliverAs: "followUp", triggerTurn: true });
   });
 
   test("setting=compact: standalone followUp inject is DEFERRED so a concurrent user steer is delivered first", async () => {
     // Regression guard for the user-steer-during-compaction hang: onComplete fires right after
     // compaction_end (which kicks flushCompactionQueue's steer prompt); injecting synchronously
     // there races the steer. The inject must be deferred so a steer's turn starts first.
-    const { tools, ctx, compactMock, sendUserMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
+    const { tools, ctx, compactMock, sendMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
     setTodoSetting("todoItemCompleteContextCompact", "compact");
 
     await tools.init.execute(
@@ -120,17 +122,17 @@ describe("todo tool — context compact on complete", () => {
     compactOptions.onComplete();
 
     // Immediately after onComplete: inject MUST NOT have fired yet (deferred).
-    expect(sendUserMessageMock).not.toHaveBeenCalled();
+    expect(sendMessageMock).not.toHaveBeenCalled();
 
     // After the defer window: inject fires.
     vi.advanceTimersByTime(DEFERRED_COMPACT_FOLLOWUP_MS);
     vi.useRealTimers();
-    expect(sendUserMessageMock).toHaveBeenCalledOnce();
-    expect(sendUserMessageMock.mock.calls[0][1]).toEqual({ deliverAs: "followUp" });
+    expect(sendMessageMock).toHaveBeenCalledOnce();
+    expect(sendMessageMock.mock.calls[0][1]).toEqual({ deliverAs: "followUp", triggerTurn: true });
   });
 
   test("setting=compact with builtInFollowUpDisabled: compact called but no followUp sent", async () => {
-    const { tools, ctx, compactMock, sendUserMessageMock } = setupTool({ builtInFollowUpDisabled: true });
+    const { tools, ctx, compactMock, sendMessageMock } = setupTool({ builtInFollowUpDisabled: true });
     setTodoSetting("todoItemCompleteContextCompact", "compact");
 
     await tools.init.execute(
@@ -158,14 +160,14 @@ describe("todo tool — context compact on complete", () => {
     compactOptions.onComplete();
 
     // No followUp sent — host handles it via session_compact + getCompletedItemId/getInProgressItem
-    expect(sendUserMessageMock).not.toHaveBeenCalled();
+    expect(sendMessageMock).not.toHaveBeenCalled();
   });
 
   test("setting=compact with builtInFollowUpDisabled: onError resumes the agent (host does not see compaction errors)", async () => {
     // The host (featyard) only resumes on SUCCESS via its global session_compact handler.
     // On error/cancel, session_compact never fires, so nothing else resumes the agent —
     // todo's onError must resume directly to avoid a stall in the main session.
-    const { tools, ctx, compactMock, sendUserMessageMock } = setupTool({ builtInFollowUpDisabled: true });
+    const { tools, ctx, compactMock, sendMessageMock } = setupTool({ builtInFollowUpDisabled: true });
     setTodoSetting("todoItemCompleteContextCompact", "compact");
 
     await tools.init.execute(
@@ -193,9 +195,9 @@ describe("todo tool — context compact on complete", () => {
     // Deferred resume fires after the steer-priority window.
     vi.advanceTimersByTime(DEFERRED_COMPACT_FOLLOWUP_MS);
     vi.useRealTimers();
-    expect(sendUserMessageMock).toHaveBeenCalledOnce();
-    expect(sendUserMessageMock.mock.calls[0][0]).toBe("Continue from where you left off.");
-    expect(sendUserMessageMock.mock.calls[0][1]).toEqual({ deliverAs: "followUp" });
+    expect(sendMessageMock).toHaveBeenCalledOnce();
+    expect(sendMessageMock.mock.calls[0][0].content).toBe("Continue from where you left off.");
+    expect(sendMessageMock.mock.calls[0][1]).toEqual({ deliverAs: "followUp", triggerTurn: true });
   });
 
   test("setting=compact: does not compact on all-done", async () => {
@@ -246,7 +248,7 @@ describe("todo tool — context compact on complete", () => {
   });
 
   test("setting=compact>75K: triggers compact when tokens above threshold", async () => {
-    const { tools, ctx, compactMock, sendUserMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
+    const { tools, ctx, compactMock, sendMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
     setTodoSetting("todoItemCompleteContextCompact", "compact>75K");
 
     // Override getContextUsage to return tokens above threshold
@@ -275,8 +277,8 @@ describe("todo tool — context compact on complete", () => {
     vi.advanceTimersByTime(DEFERRED_COMPACT_FOLLOWUP_MS);
     vi.useRealTimers();
 
-    expect(sendUserMessageMock).toHaveBeenCalledOnce();
-    expect(sendUserMessageMock.mock.calls[0][0]).toContain("In progress: ▶ 2: B");
+    expect(sendMessageMock).toHaveBeenCalledOnce();
+    expect(sendMessageMock.mock.calls[0][0].content).toContain("In progress: ▶ 2: B");
   });
 
   test("setting=compact>75K: skips compact when tokens is null", async () => {
@@ -381,7 +383,7 @@ describe("todo tool — context compact on complete", () => {
   // --- compact onError ---
 
   test("setting=compact: onError resumes the agent with a deferred followUp", async () => {
-    const { tools, ctx, compactMock, sendUserMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
+    const { tools, ctx, compactMock, sendMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
     setTodoSetting("todoItemCompleteContextCompact", "compact");
 
     await tools.init.execute(
@@ -408,19 +410,19 @@ describe("todo tool — context compact on complete", () => {
     expect(() => compactOptions.onError(new Error("compact failed"))).not.toThrow();
     // Immediately after onError: resume MUST NOT have fired yet (deferred so a concurrent
     // user steer is delivered first).
-    expect(sendUserMessageMock).not.toHaveBeenCalled();
+    expect(sendMessageMock).not.toHaveBeenCalled();
 
     // After the deferred window: the agent is resumed — compact() aborted the turn up front,
     // so onError must restart it (nothing else does in the main session).
     vi.advanceTimersByTime(DEFERRED_COMPACT_FOLLOWUP_MS);
     vi.useRealTimers();
-    expect(sendUserMessageMock).toHaveBeenCalledOnce();
-    expect(sendUserMessageMock.mock.calls[0][0]).toBe("Continue from where you left off.");
-    expect(sendUserMessageMock.mock.calls[0][1]).toEqual({ deliverAs: "followUp" });
+    expect(sendMessageMock).toHaveBeenCalledOnce();
+    expect(sendMessageMock.mock.calls[0][0].content).toBe("Continue from where you left off.");
+    expect(sendMessageMock.mock.calls[0][1]).toEqual({ deliverAs: "followUp", triggerTurn: true });
   });
 
   test("setting=compact: synchronous throw from ctx.compact is caught", async () => {
-    const { tools, ctx, compactMock, sendUserMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
+    const { tools, ctx, compactMock, sendMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
     setTodoSetting("todoItemCompleteContextCompact", "compact");
 
     // Override compact to throw synchronously
@@ -447,11 +449,11 @@ describe("todo tool — context compact on complete", () => {
     // When compact is triggered (even if it throws), result still shows completed IDs
     expect((result.content[0] as TextContent).text).toBe("✅ 1");
     // followUp should NOT have been sent since compact threw
-    expect(sendUserMessageMock).not.toHaveBeenCalled();
+    expect(sendMessageMock).not.toHaveBeenCalled();
   });
 
   test("setting=compact: multiple completes in single turn only trigger compact once", async () => {
-    const { tools, ctx, compactMock, sendUserMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
+    const { tools, ctx, compactMock, sendMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
     setTodoSetting("todoItemCompleteContextCompact", "compact");
 
     // Track the resolve function so we can control when compact finishes
@@ -509,9 +511,9 @@ describe("todo tool — context compact on complete", () => {
 
     // followUp sent for the FINAL promoted item (item 4: D), not the stale
     // first-promoted item — lazy evaluation reads items[] at callback time
-    expect(sendUserMessageMock).toHaveBeenCalledOnce();
-    expect(sendUserMessageMock.mock.calls[0][0]).toContain("In progress: ▶ 4: D");
-    expect(sendUserMessageMock.mock.calls[0][0]).toContain("d");
+    expect(sendMessageMock).toHaveBeenCalledOnce();
+    expect(sendMessageMock.mock.calls[0][0].content).toContain("In progress: ▶ 4: D");
+    expect(sendMessageMock.mock.calls[0][0].content).toContain("d");
   });
 
   test("setting=compact>75K: concurrent completes in one turn trigger compact only once (re-entrancy guard)", async () => {
@@ -556,7 +558,7 @@ describe("todo tool — context compact on complete", () => {
 
   test("setting=compact: onError resets guard, allowing subsequent complete to trigger compact again", async () => {
     vi.useFakeTimers();
-    const { tools, ctx, compactMock, sendUserMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
+    const { tools, ctx, compactMock, sendMessageMock } = setupTool(NO_SETUP_TOOL_OPTIONS);
     setTodoSetting("todoItemCompleteContextCompact", "compact");
 
     let triggerError: () => void = () => {};
@@ -599,7 +601,7 @@ describe("todo tool — context compact on complete", () => {
     // (compact aborted the turn), but that hasn't fired yet.
     triggerError?.();
     await vi.advanceTimersByTimeAsync(0);
-    expect(sendUserMessageMock).not.toHaveBeenCalled();
+    expect(sendMessageMock).not.toHaveBeenCalled();
 
     // Third complete after error recovery: should trigger compact again (promotes D)
     await tools.complete.execute("call-4", { id: "3" }, undefined, undefined, ctx);
@@ -607,7 +609,7 @@ describe("todo tool — context compact on complete", () => {
 
     // The first onError's deferred resume now fires (no onComplete fired for either compact).
     await vi.advanceTimersByTimeAsync(DEFERRED_COMPACT_FOLLOWUP_MS);
-    expect(sendUserMessageMock).toHaveBeenCalled();
+    expect(sendMessageMock).toHaveBeenCalled();
 
     vi.useRealTimers();
   });

@@ -41,7 +41,7 @@ export function setupTool(
   } | null,
 ) {
   const appendEntryMock = vi.fn();
-  const sendUserMessageMock = vi.fn();
+  const sendMessageMock = vi.fn();
   const compactMock = vi.fn();
   const registeredTools: unknown[] = [];
   const handlers = new Map<string, Array<(...args: unknown[]) => unknown>>();
@@ -73,7 +73,7 @@ export function setupTool(
     },
     registerCommand() {},
     appendEntry: appendEntryMock,
-    sendUserMessage: sendUserMessageMock,
+    sendMessage: sendMessageMock,
     ...options?.apiOverrides,
   };
 
@@ -143,7 +143,7 @@ export function setupTool(
     api,
     ctx,
     appendEntryMock,
-    sendUserMessageMock,
+    sendMessageMock,
     compactMock,
     handlers,
     registeredTools,

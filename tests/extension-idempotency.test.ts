@@ -40,7 +40,7 @@ function createMockPi() {
     registerTool: vi.fn(),
     registerCommand: vi.fn(),
     appendEntry: vi.fn(),
-    sendUserMessage: vi.fn(),
+    sendMessage: vi.fn(),
     handlers,
     fireSessionEvent(event: string, ...args: unknown[]) {
       const list = handlers.get(event) ?? [];
