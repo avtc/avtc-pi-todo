@@ -1,6 +1,6 @@
 {
 	"name": "avtc-pi-todo",
-	"version": "1.0.11",
+	"version": "1.0.12",
 	"description": "A working-memory plan the agent manages — breaks multi-stage work into items when needed, and completing each surfaces the next's details to keep the agent on track.",
 	"type": "module",
 	"main": "./index.ts",
