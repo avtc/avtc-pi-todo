@@ -33,16 +33,17 @@
 		"lint:as-never": "node scripts/no-as-never.cjs src/ tests/ index.ts"
 	},
 	"dependencies": {
-		"avtc-pi-settings-ui": "^1.0.14"
+		"avtc-pi-settings-ui": "^1.0.16"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.5.0",
-		"@earendil-works/pi-ai": "1.4.0",
-		"@earendil-works/pi-coding-agent": "1.4.0",
-		"@earendil-works/pi-tui": "1.4.0",
+		"@earendil-works/pi-ai": "1.6.1",
+		"@earendil-works/pi-coding-agent": "1.6.1",
+		"@earendil-works/pi-tui": "1.6.1",
 		"@types/node": "^25.9.3",
 		"jscpd": "^5.0.10",
 		"knip": "^6.17.1",
+		"typebox": "^1.1.38",
 		"typescript": "^6.0.3",
 		"vitest": "^4.1.9"
 	},

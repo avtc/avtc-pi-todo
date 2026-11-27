@@ -7,7 +7,8 @@
  * Core data model, options interface, and bridge type.
  */
 
-import { type ImageContent, type Static, StringEnum, type TextContent, Type } from "@earendil-works/pi-ai";
+import { type ImageContent, StringEnum, type TextContent } from "@earendil-works/pi-ai";
+import { type Static, Type } from "typebox";
 import type { TodoStatus } from "./id-helpers.js";
 
 // ---------------------------------------------------------------------------
