@@ -174,6 +174,9 @@ export default function todoExtension(pi: ExtensionAPI): void {
   // Initialize settings (registers /todo:settings + modal; loads at registration + session_start).
   initTodoSettings(pi);
 
+  // A host that registers its agents once the extensions are loaded reads the list before session_start.
+  contributeTodoExtraTools();
+
   // Mutable state
   let items = [] as import("./types.js").TodoItem[];
   const uiRef = { current: null as ExtensionContext["ui"] | null };

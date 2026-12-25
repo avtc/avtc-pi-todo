@@ -273,6 +273,11 @@ describe("extension.ts — force-enable todo_* in subagents", () => {
     expect(tools).toEqual(TODO_TOOL_NAMES);
   });
 
+  it("appends them when it loads: a host may read the list before session_start", () => {
+    extensionModule.default(createMockPi() as unknown as ExtensionAPI);
+    expect(parseExtra(process.env.PI_SUBAGENT_TOOLS_ADD)).toEqual(TODO_TOOL_NAMES);
+  });
+
   it("trims and skips degenerate entries (stray commas, surrounding spaces)", async () => {
     process.env.PI_SUBAGENT_TOOLS_ADD = "  decision_add , , decision_list  ";
     const pi = createMockPi();
